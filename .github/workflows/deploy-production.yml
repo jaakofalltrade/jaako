@@ -11,6 +11,11 @@
 # a new column, never after. A merge is a deploy now, so there is no window between the
 # two in which to catch up.
 #
+# CONFIGURATION COMES FROM GITHUB, NOT FROM THE VERCEL PROJECT. The job's `environment`
+# below is what selects it: secrets and variables set on the `production` environment
+# win, and repository secrets fill in whatever the environment does not override.
+# .github/scripts/deploy.sh hands them to Vercel as runtime variables on the deployment.
+#
 # THIS ASSUMES VERCEL'S OWN GIT INTEGRATION IS OFF. If the project is connected to
 # GitHub in the dashboard, Vercel deploys on every push as well and you get two
 # deployments racing for the same alias. vercel.json in the repo root turns it off.
@@ -36,14 +41,42 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     environment:
-      # Records the deployment against the repo and puts the live URL on the run.
+      # Selects which secrets and variables this job sees, records the deployment
+      # against the repo, and puts the live URL on the run.
       name: production
       url: ${{ steps.deploy.outputs.url }}
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+      # The app's own configuration, at job level so `vercel build` sees it too: a page
+      # prerendered at build time reads its values then, not at request time. Keep this
+      # list in step with NAMES in .github/scripts/deploy.sh.
+      #
+      # Variables for the two that are not secret, matching the split the repo already
+      # makes between the committed .env and the uncommitted .env.local.
+      ENV: ${{ vars.ENV }}
+      SPOTIFY_PLAYLIST_ID: ${{ vars.SPOTIFY_PLAYLIST_ID }}
+      SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
+      SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+      SPOTIFY_REFRESH_TOKEN: ${{ secrets.SPOTIFY_REFRESH_TOKEN }}
+      SPOTIFY_WRITE_REFRESH_TOKEN: ${{ secrets.SPOTIFY_WRITE_REFRESH_TOKEN }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
     steps:
+      # The one value whose absence is a security problem rather than a degraded feature:
+      # unset, ENV resolves to LOCAL and the visitor cookie ships without Secure. Every
+      # other missing value only turns a panel offline, and deploy.sh warns about those.
+      # Checked first, so a misconfigured environment fails before anything is built.
+      - name: Refuse to ship production without ENV=PRODUCTION
+        run: |
+          if [ "$ENV" != "PRODUCTION" ]; then
+            echo "::error::The production environment's ENV variable is '$ENV', not PRODUCTION. Set it under Settings, Environments, production, Variables."
+            exit 1
+          fi
+
       - uses: actions/checkout@v5
 
       # `vercel build` runs its own install using the manager it detects from
@@ -57,23 +90,16 @@ jobs:
 
       - run: npm install --global vercel@latest
 
-      # Fetches the project's production environment into .vercel/, which is what the
-      # build below reads. The Spotify tokens and the Neon string live in the Vercel
-      # project, never in GitHub, and this is the step that collects them.
+      # Still needed with the configuration in GitHub: this is what fetches the project's
+      # settings (framework, build command, Node version) that `vercel build` reads. Keep
+      # the Vercel project's own environment variables EMPTY, so there is one source of
+      # truth and nothing on Vercel to disagree with the values set above.
       - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - run: vercel build --prod --token="$VERCEL_TOKEN"
 
       # --prebuilt uploads what was just built rather than asking Vercel to build it
-      # again, so what ships is exactly what this workflow produced.
-      #
-      # `shell: bash` rather than the default, and it is load bearing: an unqualified
-      # `run` gets `bash -e`, which in a pipeline only sees the exit status of `tail`.
-      # A rejected deploy would exit non-zero, print nothing, and still pass, leaving a
-      # green run that says it shipped a blank URL. Naming the shell adds pipefail.
+      # again, so what ships is exactly what this workflow produced. The script turns the
+      # configuration above into runtime variables on the deployment.
       - id: deploy
-        shell: bash
-        run: |
-          url="$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tail -n 1)"
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Shipped \`${GITHUB_SHA:0:7}\` to $url" >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/deploy.sh --prod
