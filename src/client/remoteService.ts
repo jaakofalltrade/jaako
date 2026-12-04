@@ -1,4 +1,5 @@
 import { endpoints } from "@/client/endpoints";
+import { toastStore } from "@/client/toast";
 import { DEEPCUTS_TEASER } from "@/data/lab";
 import type { CollectedCard, CollectionResponse, Result, RipResponse } from "@/models";
 
@@ -39,6 +40,12 @@ const TIMEOUT_MS = 20_000;
  * that back as an error would put "something went wrong" on screen for somebody who
  * navigated away. It comes back as a failure with no sentence, so a caller that is still
  * mounted shows nothing rather than an apology.
+ *
+ * A FAILURE IS TOASTED UNLESS THE CALLER SAYS IT WILL SHOW IT. The Result still comes
+ * back either way; `inline` only decides who tells the visitor. A caller with a place
+ * on its own screen for the sentence, like the rip note under the button, passes it so
+ * the same words do not appear twice. Every other call gets the toast for free, which is
+ * what makes this the catch-all rather than a convention each new call has to remember.
  */
 const request = async <T>(args: {
   path: string;
@@ -46,9 +53,16 @@ const request = async <T>(args: {
   query?: Record<string, string>;
   /** What a visitor should read if this does not work. */
   error: string;
+  /** The caller renders the failure itself, so no toast. */
+  inline?: boolean;
   signal?: AbortSignal;
 }): Promise<Result<T>> => {
-  const { path, method = "GET", query, error, signal } = args;
+  const { path, method = "GET", query, error, inline = false, signal } = args;
+
+  const fail = (message: string): Result<T> => {
+    if (!inline) toastStore.notify(message);
+    return { ok: false, error: message };
+  };
 
   const url = query ? `${path}?${new URLSearchParams(query).toString()}` : path;
 
@@ -65,16 +79,14 @@ const request = async <T>(args: {
        report the status code would replace the useful message with a useless one. */
     const body = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
 
-    if (!response.ok || body === null) {
-      return { ok: false, error: body?.error ?? error };
-    }
+    if (!response.ok || body === null) return fail(body?.error ?? error);
 
     return { ok: true, data: body };
   } catch (cause) {
     if (signal?.aborted) return { ok: false, error: "" };
 
     console.error(`[remote] ${method} ${path} failed:`, cause);
-    return { ok: false, error };
+    return fail(error);
   }
 };
 
@@ -114,6 +126,8 @@ export const remoteService = {
         ? { id: args.playlist_id, shiny: "1" }
         : { id: args.playlist_id },
       error: DEEPCUTS_TEASER.rip_failed,
+      // PackDialog prints the refusal under the rip button.
+      inline: true,
       signal: args.signal,
     }),
 
@@ -122,6 +136,8 @@ export const remoteService = {
     const answer = await request<CollectionResponse>({
       path: endpoints.lab.deepcuts.cards,
       error: DEEPCUTS_TEASER.collection_failed,
+      // Collection prints the failure in place of the binder.
+      inline: true,
       signal: args?.signal,
     });
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Quicksand, Geist_Mono } from "next/font/google";
+import { Toaster } from "@/design-system/core/Toaster";
 import "../styles/globals.scss";
 
 // Self-hosted by next/font, so nothing is fetched from Google at runtime — which is
@@ -82,7 +83,8 @@ const DuotoneFilter = () => (
  * PageShell is NOT here any more. It moved to src/app/(site)/layout.tsx so that a lab
  * app can render without the site's footer and player over it; see that file, and
  * docs/lab.md for why. What stays is the document, the two font faces, the duotone
- * filter and globals.scss, because a bare page still wants the reset and the type.
+ * filter and globals.scss, because a bare page still wants the reset and the type, and
+ * the toaster, because a bare page can still fail.
  */
 /*
  * data-scroll-behavior IS NOT DECORATION, AND IT IS NOT OPTIONAL HERE.
@@ -106,6 +108,9 @@ const RootLayout = ({ children }: Readonly<{ children: React.ReactNode }>) => (
     <body>
       <DuotoneFilter />
       {children}
+      {/* Here rather than in a route group's layout because a failure can happen on any
+          route, the lab's bare apps included. See design-system/core/Toaster.tsx. */}
+      <Toaster />
     </body>
   </html>
 );

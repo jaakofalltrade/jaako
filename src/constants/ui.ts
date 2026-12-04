@@ -110,3 +110,15 @@ export const TECH_LABEL: Record<TechName, string> = {
   [TechName.Firebase]: "Firebase",
   [TechName.Gcp]: "Google Cloud Platform",
 };
+
+/**
+ * How long a toast stays up on its own. Long enough to read a sentence twice; the
+ * close button is there for anybody who has finished sooner.
+ */
+export const TOAST_DURATION_MS = 8_000;
+
+/**
+ * The most toasts on screen at once. A burst of failures past this pushes the oldest
+ * off rather than stacking a column down the page.
+ */
+export const TOAST_LIMIT = 3;

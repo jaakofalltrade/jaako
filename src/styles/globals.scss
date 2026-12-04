@@ -65,6 +65,7 @@
 @use "components/back-link"; // BackLink — top of every sub-page
 @use "components/icon"; // Icon, TechLogo
 @use "components/skeleton"; // Skeleton — the shape of something still loading
+@use "components/toast"; // Toaster, and the error boundaries' fallback page
 
 // --- forms -------------------------------------------------------------------
 @use "forms/field"; // Field
