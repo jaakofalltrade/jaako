@@ -167,3 +167,13 @@ export type NavItem = {
   /** Path prefix that also marks this item active, for sections with their own routes. */
   route?: string;
 };
+
+/**
+ * One message on screen in the toaster. The id is the store's own counter, the key
+ * React renders by and the handle dismiss takes; nothing outside src/client/toast.ts
+ * should invent one.
+ */
+export type Toast = {
+  id: number;
+  message: string;
+};

@@ -286,3 +286,19 @@ export const NAV_ITEMS: NavItem[] = [
    */
   { label: "lab", href: routes.lab.index, route: routes.lab.index },
 ];
+
+/**
+ * What a visitor reads when something breaks and nothing closer to it said so.
+ *
+ * GENERIC ON PURPOSE. The toast and the boundaries catch failures no component claimed,
+ * so there is no specific sentence to give, and the raw error message is for the
+ * console rather than for a visitor. A request that does have a sentence, like a rip
+ * the server refused, brings its own and this copy is not used.
+ */
+export const ERROR_COPY = {
+  toast_generic: "Something went wrong. Try that again in a moment.",
+  toast_dismiss: "dismiss",
+  boundary_title: "This page broke.",
+  boundary_body: "Something failed while it was drawing. Trying again usually fixes it.",
+  boundary_retry: "try again",
+} as const;
